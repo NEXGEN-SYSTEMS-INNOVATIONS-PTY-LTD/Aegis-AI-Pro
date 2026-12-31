@@ -1,9 +1,12 @@
 package com.example
 
 import com.example.data.AegisFirestoreRepository
+import com.example.data.EngineeringMemory
 import com.example.data.RunTask
+import com.example.engine.AiModelClient
 import com.example.engine.AdversarialFinding
 import com.example.engine.GitHubRepoImporter
+import com.example.engine.MemoryContextSelector
 import com.example.engine.PlannedTaskSpec
 import com.example.engine.RepoAnalyzer
 import com.example.engine.TaskDagEngine
@@ -126,6 +129,32 @@ class ExampleUnitTest {
         val importer = GitHubRepoImporter()
         assertEquals("pallets/itsdangerous", importer.parseOwnerRepo("https://github.com/pallets/itsdangerous.git"))
         assertEquals("keleshev/schema", importer.parseOwnerRepo("keleshev/schema/"))
+    }
+
+    @Test
+    fun aiProviderCatalog_includesNativeAndOpenAiCompatibleProviders() {
+        val providerIds = AiModelClient.providers.map { it.id }
+        assertTrue(providerIds.containsAll(listOf("firebase", "gemini", "openai", "anthropic", "openrouter", "custom")))
+        assertEquals(
+            "https://api.groq.com/openai/v1",
+            AiModelClient.provider("groq").defaultBaseUrl
+        )
+    }
+
+    @Test
+    fun memoryContextSelector_keepsSkillsAndRanksGoalRelevantKnowledge() {
+        val memories = listOf(
+            EngineeringMemory(id = "skill", category = "skill", title = "Security skill", content = "Validate all external input."),
+            EngineeringMemory(id = "match", category = "architecture", title = "OAuth token rotation", content = "Rotate refresh tokens atomically."),
+            EngineeringMemory(id = "other", category = "convention", title = "UI wording", content = "Use concise button labels.")
+        )
+
+        val selected = MemoryContextSelector.select(memories, goal = "Fix OAuth refresh token rotation", maxEntries = 2)
+
+        assertEquals(2, selected.size)
+        assertTrue(selected.any { it.id == "skill" })
+        assertTrue(selected.any { it.id == "match" })
+        assertFalse(selected.any { it.id == "other" })
     }
 
     @Test

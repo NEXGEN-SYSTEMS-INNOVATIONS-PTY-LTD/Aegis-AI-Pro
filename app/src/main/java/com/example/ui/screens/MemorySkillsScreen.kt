@@ -70,10 +70,14 @@ fun MemorySkillsScreen(
     onSelectCategory: (String) -> Unit,
     onSaveMemory: (id: String?, category: String, title: String, content: String, relatedFiles: String) -> Unit,
     onDeleteMemory: (String) -> Unit,
-    onBootstrapSkills: () -> Unit
+    onBootstrapSkills: () -> Unit,
+    onImportKnowledge: (repo: String, subpath: String) -> Unit,
+    knowledgeImportBusy: Boolean
 ) {
     var editingMemory by rememberSaveable { mutableStateOf<String?>(null) }
     var showEditorDialog by rememberSaveable { mutableStateOf(false) }
+    var knowledgeRepo by rememberSaveable { mutableStateOf("") }
+    var knowledgeSubpath by rememberSaveable { mutableStateOf("") }
 
     val memories = (memoriesState as? UiState.Success)?.data.orEmpty()
     val currentEditTarget = memories.firstOrNull { it.id == editingMemory }
@@ -169,6 +173,39 @@ fun MemorySkillsScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(id = R.string.memory_seed_skills))
                     }
+                }
+
+                OutlinedTextField(
+                    value = knowledgeRepo,
+                    onValueChange = { knowledgeRepo = it },
+                    label = { Text("GitHub knowledge repository (owner/repo)") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("knowledge_github_repo_input")
+                )
+                OutlinedTextField(
+                    value = knowledgeSubpath,
+                    onValueChange = { knowledgeSubpath = it },
+                    label = { Text("Optional folder filter (e.g. .aegis/skills)") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("knowledge_github_path_input")
+                )
+                OutlinedButton(
+                    onClick = { onImportKnowledge(knowledgeRepo, knowledgeSubpath) },
+                    enabled = !knowledgeImportBusy && knowledgeRepo.isNotBlank(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("import_github_knowledge_button")
+                ) {
+                    if (knowledgeImportBusy) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text("Import Markdown knowledge & playbooks")
                 }
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

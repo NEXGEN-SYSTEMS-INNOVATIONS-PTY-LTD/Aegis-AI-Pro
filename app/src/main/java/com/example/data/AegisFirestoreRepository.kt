@@ -396,6 +396,15 @@ class AegisFirestoreRepository(private val db: FirebaseFirestore) {
                     relatedFiles = ".aegis/skills/$title.md"
                 ).getOrThrow()
             }
+            for ((category, title, body) in WorkspaceTemplates.defaultKnowledge) {
+                saveMemory(
+                    existingId = "knowledge_$title",
+                    category = category,
+                    title = title,
+                    content = body,
+                    relatedFiles = ".aegis/knowledge/$title.md"
+                ).getOrThrow()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

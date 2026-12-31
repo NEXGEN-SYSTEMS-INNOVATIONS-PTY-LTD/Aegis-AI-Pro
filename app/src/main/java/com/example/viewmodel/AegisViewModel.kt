@@ -20,6 +20,7 @@ import com.example.data.UiState
 import com.example.data.WorkspaceFile
 import com.example.engine.AegisAiService
 import com.example.engine.AegisOrchestrator
+import com.example.engine.AiModelClient
 import com.example.engine.GitHubRepoImporter
 import com.example.engine.InlineAiAssistResult
 import com.example.engine.RepoAnalyzer
@@ -28,6 +29,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -50,7 +52,7 @@ class AegisViewModel(
     private val appContext: Context,
     private val repository: AegisFirestoreRepository,
     private val integrations: IntegrationPreferencesManager,
-    private val aiService: AegisAiService = AegisAiService()
+    private val aiService: AegisAiService = AegisAiService(integrations)
 ) : ViewModel() {
 
     private val orchestrator = AegisOrchestrator(repository, aiService, integrations)
@@ -74,6 +76,12 @@ class AegisViewModel(
 
     private val _githubImportBusy = MutableStateFlow(false)
     val githubImportBusy: StateFlow<Boolean> = _githubImportBusy.asStateFlow()
+
+    private val _aiModelCatalog = MutableStateFlow<List<String>>(emptyList())
+    val aiModelCatalog: StateFlow<List<String>> = _aiModelCatalog.asStateFlow()
+
+    private val _knowledgeImportBusy = MutableStateFlow(false)
+    val knowledgeImportBusy: StateFlow<Boolean> = _knowledgeImportBusy.asStateFlow()
 
     private val _inlineAssistState = MutableStateFlow<UiState<InlineAiAssistResult>?>(null)
     val inlineAssistState: StateFlow<UiState<InlineAiAssistResult>?> = _inlineAssistState.asStateFlow()
@@ -414,6 +422,67 @@ class AegisViewModel(
         }
     }
 
+    fun importGitHubKnowledge(repoInput: String, subpathFilter: String) {
+        if (_knowledgeImportBusy.value) return
+        _knowledgeImportBusy.value = true
+        viewModelScope.launch {
+            try {
+                val token = integrationConfigState.value.githubPersonalToken
+                val result = githubImporter.fetchKnowledgeFiles(
+                    rawRepoInput = repoInput,
+                    subpathFilter = subpathFilter,
+                    optionalGithubToken = token
+                )
+                result.onSuccess { summary ->
+                    var imported = 0
+                    summary.entries.forEach { entry ->
+                        val title = entry.path.substringAfterLast('/').removeSuffix(".md")
+                            .replace(Regex("[-_]+"), " ")
+                            .trim()
+                            .ifBlank { entry.path }
+                        val category = if (
+                            entry.path.contains("skill", ignoreCase = true) ||
+                            entry.path.contains("playbook", ignoreCase = true)
+                        ) "skill" else "convention"
+                        val sourceKey = "${summary.repoSlug}/${entry.path}"
+                        val memoryId = "gh_${UUID.nameUUIDFromBytes(sourceKey.toByteArray()).toString().replace("-", "")}"
+                        repository.saveMemory(
+                            existingId = memoryId,
+                            category = category,
+                            title = title,
+                            content = entry.content,
+                            relatedFiles = "github:${summary.repoSlug}/${entry.path}@${summary.branch}"
+                        ).getOrThrow()
+                        imported += 1
+                    }
+                    postBanner("Imported $imported knowledge file(s) from `${summary.repoSlug}@${summary.branch}`.")
+                }.onFailure { error ->
+                    postBanner(error.localizedMessage ?: "GitHub knowledge import failed.", isError = true)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                postBanner(e.localizedMessage ?: "Failed to save imported knowledge.", isError = true)
+            } finally {
+                _knowledgeImportBusy.value = false
+            }
+        }
+    }
+
+    fun refreshAiModels(config: OutboundIntegrationConfig) {
+        viewModelScope.launch {
+            try {
+                _aiModelCatalog.value = AiModelClient.fetchModels(config)
+                postBanner("Loaded ${_aiModelCatalog.value.size} models from ${config.aiProvider}.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _aiModelCatalog.value = emptyList()
+                postBanner(e.localizedMessage ?: "Could not load AI models.", isError = true)
+            }
+        }
+    }
+
     fun runInlineIdeAssist(
         mode: String,
         file: WorkspaceFile,
@@ -486,7 +555,11 @@ class AegisViewModel(
     fun bootstrapDefaultSkills() {
         viewModelScope.launch {
             repository.seedDefaultSkills()
-                .onSuccess { postBanner("Bootstrapped 3 core `.aegis/skills/*.md` playbooks.") }
+                .onSuccess {
+                    val skills = com.example.data.WorkspaceTemplates.defaultSkills.size
+                    val knowledge = com.example.data.WorkspaceTemplates.defaultKnowledge.size
+                    postBanner("Bootstrapped $skills skills and $knowledge engineering knowledge entries.")
+                }
                 .onFailure { e ->
                     postBanner(e.localizedMessage ?: "Failed to bootstrap skills.", isError = true)
                 }
@@ -526,9 +599,14 @@ class AegisViewModel(
                 required = true
             ),
             DoctorCheckResult(
-                name = "Firebase AI Logic Multi-Tier Router",
-                passed = firebaseInitialized,
-                detail = "Primary: gemini-4-hydrogen (LOW/MEDIUM) -> Failover: gemini-3.5-flash-lite (MINIMAL)",
+                name = "AI Model Provider",
+                passed = cfg.aiProvider == "firebase" && firebaseInitialized ||
+                    cfg.aiProvider != "firebase" && cfg.aiApiKey.isNotBlank() && cfg.aiModel.isNotBlank(),
+                detail = if (cfg.aiProvider == "firebase") {
+                    "Firebase AI Logic: selected ${cfg.aiModel}; transient failures fall back to gemini-3.5-flash-lite."
+                } else {
+                    "Selected ${cfg.aiProvider}/${cfg.aiModel}${if (cfg.aiApiKey.isBlank()) " — API key required" else " — credential configured locally"}."
+                },
                 required = true
             ),
             DoctorCheckResult(
@@ -554,7 +632,7 @@ class AegisViewModel(
         viewModelScope.launch {
             integrations.saveConfig(config)
             runDoctorChecks()
-            postBanner("Saved outbound webhook configuration.")
+            postBanner("Saved AI provider and outbound integration settings.")
         }
     }
 

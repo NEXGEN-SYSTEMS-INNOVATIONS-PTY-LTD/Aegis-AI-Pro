@@ -16,6 +16,12 @@ data class GitHubImportSummary(
     val importedFiles: List<StarterFileSeed>
 )
 
+data class GitHubKnowledgeImportSummary(
+    val repoSlug: String,
+    val branch: String,
+    val entries: List<StarterFileSeed>
+)
+
 class GitHubRepoImporter {
 
     private val httpClient by lazy {
@@ -116,6 +122,123 @@ class GitHubRepoImporter {
                         val lower = path.lowercase()
                         if (supportedExtensions.any { lower.endsWith(it) }) {
                             candidatePaths.add(path)
+                        }
+                    }
+
+                    suspend fun fetchKnowledgeFiles(
+                        rawRepoInput: String,
+                        subpathFilter: String = "",
+                        optionalGithubToken: String = "",
+                        maxFiles: Int = 20
+                    ): Result<GitHubKnowledgeImportSummary> = withContext(Dispatchers.IO) {
+                        try {
+                            val slug = parseOwnerRepo(rawRepoInput)
+                            val cleanSubpath = subpathFilter.trim().trim('/')
+                            require(cleanSubpath.isEmpty() || !cleanSubpath.contains("..")) {
+                                "Knowledge import path cannot contain '..'."
+                            }
+                            val headers = Request.Builder()
+                                .header("Accept", "application/vnd.github+json")
+                                .header("User-Agent", "AegisAgent-Android/1.0")
+                                .apply {
+                                    if (optionalGithubToken.isNotBlank()) {
+                                        header("Authorization", "Bearer ${optionalGithubToken.trim()}")
+                                    }
+                                }
+
+                            val repositoryRequest = headers
+                                .url("https://api.github.com/repos/$slug")
+                                .get()
+                                .build()
+                            val branch = httpClient.newCall(repositoryRequest).execute().use { response ->
+                                if (!response.isSuccessful) {
+                                    throw IllegalStateException("GitHub repository lookup failed (HTTP ${response.code}) for '$slug'.")
+                                }
+                                JSONObject(response.body?.string().orEmpty())
+                                    .optString("default_branch")
+                                    .ifBlank { "main" }
+                            }
+
+                            val treeRequest = headers
+                                .url("https://api.github.com/repos/$slug/git/trees/$branch?recursive=1")
+                                .get()
+                                .build()
+                            val candidates = mutableListOf<Pair<String, Int>>()
+                            httpClient.newCall(treeRequest).execute().use { response ->
+                                if (!response.isSuccessful) {
+                                    throw IllegalStateException("GitHub repository tree fetch failed (HTTP ${response.code}).")
+                                }
+                                val tree = JSONObject(response.body?.string().orEmpty()).optJSONArray("tree")
+                                if (tree != null) {
+                                    for (index in 0 until tree.length()) {
+                                        val item = tree.optJSONObject(index) ?: continue
+                                        val path = item.optString("path")
+                                        val size = item.optInt("size")
+                                        val lower = path.lowercase()
+                                        val isKnowledge = lower.endsWith(".md") &&
+                                            (cleanSubpath.isNotBlank() ||
+                                                lower == "readme.md" ||
+                                                lower.startsWith("docs/") ||
+                                                lower.startsWith("knowledge/") ||
+                                                lower.startsWith("skills/") ||
+                                                lower.startsWith(".aegis/skills/"))
+                                        val pathMatches = cleanSubpath.isBlank() ||
+                                            path == cleanSubpath ||
+                                            path.startsWith("$cleanSubpath/")
+                                        if (item.optString("type") == "blob" &&
+                                            size in 1..65_000 &&
+                                            isKnowledge &&
+                                            pathMatches &&
+                                            ignoredDirectories.none { path.startsWith(it) || path.contains("/$it") }
+                                        ) {
+                                            candidates.add(path to size)
+                                        }
+                                    }
+                                }
+                            }
+                            if (candidates.isEmpty()) {
+                                throw IllegalStateException(
+                                    "No Markdown knowledge files found in README.md, docs/, knowledge/, skills/, or .aegis/skills/ in '$slug'."
+                                )
+                            }
+
+                            val entries = mutableListOf<StarterFileSeed>()
+                            for ((path, _) in candidates.sortedBy { it.first }.take(maxFiles.coerceIn(1, 40))) {
+                                val safePath = AegisFirestoreRepository.normalizeSafePath(path)
+                                val contentRequest = Request.Builder()
+                                    .url("https://raw.githubusercontent.com/$slug/$branch/$safePath")
+                                    .header("User-Agent", "AegisAgent-Android/1.0")
+                                    .apply {
+                                        if (optionalGithubToken.isNotBlank()) {
+                                            header("Authorization", "Bearer ${optionalGithubToken.trim()}")
+                                        }
+                                    }
+                                    .get()
+                                    .build()
+                                httpClient.newCall(contentRequest).execute().use { response ->
+                                    if (!response.isSuccessful) {
+                                        throw IllegalStateException("Could not download '$path' (HTTP ${response.code}).")
+                                    }
+                                    val content = response.body?.string().orEmpty()
+                                    if (content.isNotBlank()) {
+                                        entries.add(
+                                            StarterFileSeed(
+                                                path = safePath,
+                                                language = "markdown",
+                                                content = content.take(20_000)
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            if (entries.isEmpty()) {
+                                throw IllegalStateException("No readable Markdown knowledge files were downloaded from '$slug'.")
+                            }
+                            Result.success(GitHubKnowledgeImportSummary(slug, branch, entries))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Result.failure(e)
                         }
                     }
                 }

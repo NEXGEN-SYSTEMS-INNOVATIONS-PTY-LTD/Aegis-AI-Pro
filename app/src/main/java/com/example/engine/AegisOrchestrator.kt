@@ -15,6 +15,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -63,6 +64,7 @@ class AegisOrchestrator(
     ) {
         steeringQueue.clear()
         val seq = AtomicInteger(initialSequence)
+        var selectedModel = "gemini-4-hydrogen"
         var totalInTokens = 0
         var totalOutTokens = 0
         val tokenMutex = Mutex()
@@ -94,6 +96,9 @@ class AegisOrchestrator(
         }
 
         try {
+            selectedModel = integrations.configFlow.first().let { config ->
+                if (config.aiProvider == "firebase") config.aiModel else "${config.aiProvider}/${config.aiModel}"
+            }
             // 1. Ensure workspace has files (auto-seed Python Auth & Token Service if empty)
             var currentFiles = repository.fetchWorkspaceFilesSnapshot().getOrThrow()
             if (currentFiles.isEmpty()) {
@@ -111,9 +116,11 @@ class AegisOrchestrator(
             val baseCheckpoint: Map<String, String> = currentFiles.associate { it.path to it.content }
             val mainBranchMap: MutableMap<String, String> = baseCheckpoint.toMutableMap()
 
-            val memoriesSummary = memories.take(12).joinToString("\n") { mem ->
-                "- [${mem.category.uppercase()}] ${mem.title}: ${mem.content.take(260)}"
-            }
+            val memoriesSummary = MemoryContextSelector.select(memories, goal, maxEntries = 6)
+                .joinToString("\n\n") { mem ->
+                    "- [${mem.category.uppercase()}] ${mem.title}: ${mem.content.take(320)}\n" +
+                        "  Source/scope: ${mem.relatedFiles.ifBlank { "user memory" }.take(140)}"
+                }
 
             emitEvent(
                 taskKey = "",
@@ -151,7 +158,7 @@ class AegisOrchestrator(
                         verificationSpec = spec.verificationSpec,
                         dependsOn = spec.dependsOn,
                         worktreeBranch = branch,
-                        modelTier = "gemini-4-hydrogen",
+                        modelTier = selectedModel,
                         orderIndex = idx
                     ).getOrThrow()
                 }
@@ -336,7 +343,7 @@ class AegisOrchestrator(
                         verificationSpec = spec.verificationSpec,
                         dependsOn = spec.dependsOn,
                         worktreeBranch = "aegis/${runId.takeLast(6)}/${spec.taskKey}",
-                        modelTier = "gemini-4-hydrogen (MEDIUM-Escalated)",
+                        modelTier = "$selectedModel (review-remediation)",
                         orderIndex = baseOrder + idx
                     ).getOrThrow()
                 }
