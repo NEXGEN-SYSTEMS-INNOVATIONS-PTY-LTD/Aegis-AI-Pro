@@ -1,0 +1,6 @@
+{
+  "name": "Aegis Agent",
+  "description": "Autonomous software engineering AI agent with DAG task planning, multi-file workspace editing, static diagnostics, adversarial code review, live steering, and architectural memory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

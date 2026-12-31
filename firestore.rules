@@ -1,0 +1,358 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // 1. WorkspaceFile Schema Validator
+    function isValidWorkspaceFile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.path is string &&
+             data.path.size() >= 1 &&
+             data.path.size() <= 260 &&
+             !data.path.matches('.*\\.\\..*') &&
+             data.language is string &&
+             data.language in ['python', 'typescript', 'kotlin', 'rust', 'go', 'markdown', 'json', 'toml'] &&
+             data.content is string &&
+             data.content.size() <= 120000 &&
+             data.diagnosticsReport is string &&
+             data.diagnosticsReport.size() <= 8000 &&
+             data.diagnosticCount is int &&
+             data.diagnosticCount >= 0 &&
+             data.diagnosticCount <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 2. EngineeringRun Schema Validator
+    function isValidRun(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.goal is string &&
+             data.goal.size() >= 3 &&
+             data.goal.size() <= 4000 &&
+             data.status is string &&
+             data.status in ['planning', 'running', 'reviewing', 'completed', 'failed', 'cancelled'] &&
+             data.effort is string &&
+             data.effort in ['low', 'medium', 'high', 'max'] &&
+             data.parallelEnabled is bool &&
+             data.reviewEnabled is bool &&
+             data.taskCount is int &&
+             data.taskCount >= 0 &&
+             data.taskCount <= 50 &&
+             data.completedTaskCount is int &&
+             data.completedTaskCount >= 0 &&
+             data.completedTaskCount <= 50 &&
+             data.reviewRounds is int &&
+             data.reviewRounds >= 0 &&
+             data.reviewRounds <= 10 &&
+             data.reviewVerdict is string &&
+             data.reviewVerdict in ['pending', 'approve', 'request_changes', 'skipped'] &&
+             data.reviewSummary is string &&
+             data.reviewSummary.size() <= 8000 &&
+             data.unifiedDiff is string &&
+             data.unifiedDiff.size() <= 150000 &&
+             data.auditReport is string &&
+             data.auditReport.size() <= 150000 &&
+             data.inputTokens is int &&
+             data.inputTokens >= 0 &&
+             data.outputTokens is int &&
+             data.outputTokens >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 3. RunTask Schema Validator
+    function isValidRunTask(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.runId is string &&
+             isValidId(data.runId) &&
+             data.taskKey is string &&
+             data.taskKey.size() >= 1 &&
+             data.taskKey.size() <= 64 &&
+             data.taskKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 300 &&
+             data.description is string &&
+             data.description.size() >= 1 &&
+             data.description.size() <= 6000 &&
+             data.verificationSpec is string &&
+             data.verificationSpec.size() <= 1000 &&
+             data.dependsOn is list &&
+             data.dependsOn.size() <= 15 &&
+             (data.dependsOn.size() == 0 || (data.dependsOn[0] is string && data.dependsOn[0].size() <= 64)) &&
+             data.status is string &&
+             data.status in ['pending', 'in_progress', 'verifying', 'completed', 'failed'] &&
+             data.attempts is int &&
+             data.attempts >= 0 &&
+             data.attempts <= 10 &&
+             data.worktreeBranch is string &&
+             data.worktreeBranch.size() <= 160 &&
+             data.modelTier is string &&
+             data.modelTier.size() <= 80 &&
+             data.summary is string &&
+             data.summary.size() <= 4000 &&
+             data.lastError is string &&
+             data.lastError.size() <= 6000 &&
+             data.orderIndex is int &&
+             data.orderIndex >= 0 &&
+             data.orderIndex <= 200 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 4. RunEvent Schema Validator
+    function isValidRunEvent(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.runId is string &&
+             isValidId(data.runId) &&
+             data.taskKey is string &&
+             data.taskKey.size() <= 64 &&
+             data.eventType is string &&
+             data.eventType in [
+               'run_started',
+               'thinking',
+               'tool_call',
+               'tool_result',
+               'dag_updated',
+               'worktree',
+               'diagnostics',
+               'steering_applied',
+               'adversarial_review',
+               'task_completed',
+               'task_failed',
+               'run_finished',
+               'run_cancelled'
+             ] &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 300 &&
+             data.detail is string &&
+             data.detail.size() <= 16000 &&
+             data.errorFlag is bool &&
+             data.sequence is int &&
+             data.sequence >= 0 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // 5. EngineeringMemory Schema Validator
+    function isValidMemory(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.category is string &&
+             data.category in ['architecture', 'root_cause', 'invariant', 'convention', 'skill'] &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 200 &&
+             data.content is string &&
+             data.content.size() >= 1 &&
+             data.content.size() <= 20000 &&
+             data.relatedFiles is string &&
+             data.relatedFiles.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      // Collection 1: Workspace Files
+      match /workspace_files/{fileId} {
+        allow get: if isOwner(userId) && isValidId(fileId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(fileId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'path', 'language', 'content',
+                           'diagnosticsReport', 'diagnosticCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'path', 'language', 'content',
+                           'diagnosticsReport', 'diagnosticCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWorkspaceFile(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidWorkspaceFile(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(fileId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'path', 'language', 'content',
+                           'diagnosticsReport', 'diagnosticCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(fileId);
+      }
+
+      // Collection 2: Autonomous Engineering Runs
+      match /runs/{runId} {
+        allow get: if isOwner(userId) && isValidId(runId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(runId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'goal', 'status', 'effort',
+                           'parallelEnabled', 'reviewEnabled', 'taskCount', 'completedTaskCount',
+                           'reviewRounds', 'reviewVerdict', 'reviewSummary', 'unifiedDiff',
+                           'auditReport', 'inputTokens', 'outputTokens', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'goal', 'status', 'effort',
+                           'parallelEnabled', 'reviewEnabled', 'taskCount', 'completedTaskCount',
+                           'reviewRounds', 'reviewVerdict', 'reviewSummary', 'unifiedDiff',
+                           'auditReport', 'inputTokens', 'outputTokens', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRun(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidRun(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(runId) &&
+                         existing().status != 'completed' &&
+                         incoming().userId == existing().userId &&
+                         incoming().goal == existing().goal &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'taskCount', 'completedTaskCount',
+                           'reviewRounds', 'reviewVerdict', 'reviewSummary',
+                           'unifiedDiff', 'auditReport', 'inputTokens', 'outputTokens', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(runId);
+      }
+
+      // Collection 3: DAG Tasks
+      match /run_tasks/{taskDocId} {
+        allow get: if isOwner(userId) && isValidId(taskDocId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskDocId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'runId', 'taskKey', 'title', 'description',
+                           'verificationSpec', 'dependsOn', 'status', 'attempts',
+                           'worktreeBranch', 'modelTier', 'summary', 'lastError',
+                           'orderIndex', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'runId', 'taskKey', 'title', 'description',
+                           'verificationSpec', 'dependsOn', 'status', 'attempts',
+                           'worktreeBranch', 'modelTier', 'summary', 'lastError',
+                           'orderIndex', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRunTask(incoming()) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/runs/$(incoming().runId));
+
+        allow update: if isSignedIn() &&
+                         isValidRunTask(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(taskDocId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().runId == existing().runId &&
+                         incoming().taskKey == existing().taskKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'attempts', 'worktreeBranch', 'modelTier',
+                           'summary', 'lastError', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(taskDocId);
+      }
+
+      // Collection 4: Immutable Append-Only Execution Stream Events
+      match /run_events/{eventDocId} {
+        allow get: if isOwner(userId) && isValidId(eventDocId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(eventDocId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'runId', 'taskKey', 'eventType',
+                           'title', 'detail', 'errorFlag', 'sequence', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'runId', 'taskKey', 'eventType',
+                           'title', 'detail', 'errorFlag', 'sequence', 'createdAt'
+                         ]) &&
+                         isValidRunEvent(incoming()) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/runs/$(incoming().runId));
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(eventDocId);
+      }
+
+      // Collection 5: Architectural Memory & Domain Skills
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(memoryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'category', 'title', 'content',
+                           'relatedFiles', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'category', 'title', 'content',
+                           'relatedFiles', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMemory(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidMemory(incoming()) &&
+                         isOwner(userId) &&
+                         isValidId(memoryId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'category', 'title', 'content', 'relatedFiles', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+    }
+  }
+}

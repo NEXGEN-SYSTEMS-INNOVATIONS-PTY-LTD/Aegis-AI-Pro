@@ -1,0 +1,355 @@
+{
+  "entities": {
+    "WorkspaceFile": {
+      "title": "WorkspaceFile",
+      "description": "A source file inside the user's Aegis software engineering repository workspace.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the authenticated owner."
+        },
+        "path": {
+          "type": "string",
+          "description": "Normalized workspace-relative file path without parent directory traversal."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["python", "typescript", "kotlin", "rust", "go", "markdown", "json", "toml"],
+          "description": "Programming or configuration language for AST indexing and static diagnostics."
+        },
+        "content": {
+          "type": "string",
+          "description": "UTF-8 text content of the file."
+        },
+        "diagnosticsReport": {
+          "type": "string",
+          "description": "Latest static and syntax diagnostics summary."
+        },
+        "diagnosticCount": {
+          "type": "integer",
+          "description": "Number of active static diagnostic warnings or errors."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp populated via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp populated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "path",
+        "language",
+        "content",
+        "diagnosticsReport",
+        "diagnosticCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EngineeringRun": {
+      "title": "EngineeringRun",
+      "description": "An autonomous software engineering execution run with DAG metrics, unified patch diff, and adversarial review report.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the authenticated owner."
+        },
+        "goal": {
+          "type": "string",
+          "description": "High-level software engineering objective or bug report."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planning", "running", "reviewing", "completed", "failed", "cancelled"],
+          "description": "Lifecycle status of the engineering run."
+        },
+        "effort": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "max"],
+          "description": "Selected reasoning effort tier."
+        },
+        "parallelEnabled": {
+          "type": "boolean",
+          "description": "Whether concurrent frontier tasks execute in isolated worktree snapshots."
+        },
+        "reviewEnabled": {
+          "type": "boolean",
+          "description": "Whether zero-context adversarial code review runs on the unified diff."
+        },
+        "taskCount": {
+          "type": "integer",
+          "description": "Total tasks in the run's TaskDAG."
+        },
+        "completedTaskCount": {
+          "type": "integer",
+          "description": "Number of verified completed tasks."
+        },
+        "reviewRounds": {
+          "type": "integer",
+          "description": "Number of adversarial review rounds executed."
+        },
+        "reviewVerdict": {
+          "type": "string",
+          "enum": ["pending", "approve", "request_changes", "skipped"],
+          "description": "Latest adversarial review verdict."
+        },
+        "reviewSummary": {
+          "type": "string",
+          "description": "Summary from the adversarial principal code reviewer."
+        },
+        "unifiedDiff": {
+          "type": "string",
+          "description": "Unified git-style patch diff computed against the run's base checkpoint."
+        },
+        "auditReport": {
+          "type": "string",
+          "description": "Markdown execution and review audit report."
+        },
+        "inputTokens": {
+          "type": "integer",
+          "description": "Accumulated prompt input token count."
+        },
+        "outputTokens": {
+          "type": "integer",
+          "description": "Accumulated output token count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "goal",
+        "status",
+        "effort",
+        "parallelEnabled",
+        "reviewEnabled",
+        "taskCount",
+        "completedTaskCount",
+        "reviewRounds",
+        "reviewVerdict",
+        "reviewSummary",
+        "unifiedDiff",
+        "auditReport",
+        "inputTokens",
+        "outputTokens",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RunTask": {
+      "title": "RunTask",
+      "description": "A single verifiable node inside a run's topological TaskDAG.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "taskKey": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "verificationSpec": {
+          "type": "string"
+        },
+        "dependsOn": {
+          "type": "array",
+          "description": "Bounded list of upstream taskKey IDs."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "verifying", "completed", "failed"]
+        },
+        "attempts": {
+          "type": "integer"
+        },
+        "worktreeBranch": {
+          "type": "string"
+        },
+        "modelTier": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "lastError": {
+          "type": "string"
+        },
+        "orderIndex": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "runId",
+        "taskKey",
+        "title",
+        "description",
+        "verificationSpec",
+        "dependsOn",
+        "status",
+        "attempts",
+        "worktreeBranch",
+        "modelTier",
+        "summary",
+        "lastError",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RunEvent": {
+      "title": "RunEvent",
+      "description": "Immutable append-only execution stream event for Adaptive Thinking, tool calls, diagnostics, and steering.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "taskKey": {
+          "type": "string"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "run_started",
+            "thinking",
+            "tool_call",
+            "tool_result",
+            "dag_updated",
+            "worktree",
+            "diagnostics",
+            "steering_applied",
+            "adversarial_review",
+            "task_completed",
+            "task_failed",
+            "run_finished",
+            "run_cancelled"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "errorFlag": {
+          "type": "boolean"
+        },
+        "sequence": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "runId",
+        "taskKey",
+        "eventType",
+        "title",
+        "detail",
+        "errorFlag",
+        "sequence",
+        "createdAt"
+      ]
+    },
+    "EngineeringMemory": {
+      "title": "EngineeringMemory",
+      "description": "Cross-run architectural decision record, codebase invariant, root-cause postmortem, or custom domain skill playbook.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["architecture", "root_cause", "invariant", "convention", "skill"]
+        },
+        "title": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "relatedFiles": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "category",
+        "title",
+        "content",
+        "relatedFiles",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/workspace_files/{fileId}": {
+      "schema": "WorkspaceFile",
+      "description": "User-isolated virtual repository files managed by the IDE and autonomous agent tools."
+    },
+    "/users/{userId}/runs/{runId}": {
+      "schema": "EngineeringRun",
+      "description": "User-isolated autonomous engineering runs, telemetry, unified diffs, and audit reports."
+    },
+    "/users/{userId}/run_tasks/{taskDocId}": {
+      "schema": "RunTask",
+      "description": "User-isolated DAG task nodes linked to an EngineeringRun."
+    },
+    "/users/{userId}/run_events/{eventDocId}": {
+      "schema": "RunEvent",
+      "description": "User-isolated immutable execution telemetry events linked to an EngineeringRun."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": "EngineeringMemory",
+      "description": "User-isolated architectural memories, postmortems, invariants, and domain skill playbooks."
+    }
+  }
+}

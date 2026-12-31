@@ -1,0 +1,65 @@
+<resources>
+    <string name="app_name">Aegis Agent</string>
+
+    <!-- Navigation -->
+    <string name="nav_mission_control">Mission</string>
+    <string name="nav_workspace_ide">Workspace</string>
+    <string name="nav_memory_skills">Memory</string>
+    <string name="nav_system_doctor">System</string>
+
+    <!-- Auth Screen -->
+    <string name="auth_headline">Aegis Autonomous Software Engineer</string>
+    <string name="auth_subtitle">DAG task orchestration, isolated worktree editing, static diagnostics, adversarial code review, and cross-session architectural memory.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_or_divider">OR</string>
+    <string name="auth_microsoft_email_label">Outlook / Hotmail email (optional)</string>
+    <string name="auth_microsoft_email_placeholder">you@outlook.com or you@hotmail.com</string>
+    <string name="auth_microsoft_helper">Creates a new Aegis account automatically on first sign-in via Microsoft.</string>
+    <string name="auth_sign_in_microsoft">Continue with Outlook / Hotmail</string>
+    <string name="auth_hero_content_desc">Aegis Mission Control topological DAG artwork</string>
+
+    <!-- Mission Control -->
+    <string name="mission_title">Aegis Mission Control</string>
+    <string name="mission_goal_placeholder">Describe software engineering goal, bug report, or architecture refactor…</string>
+    <string name="mission_launch_button">Launch Agent</string>
+    <string name="mission_steer_placeholder">Inject live Human-in-the-Loop steering directive…</string>
+    <string name="mission_steer_button">Steer</string>
+    <string name="mission_resume_button">Resume</string>
+    <string name="mission_cancel_button">Cancel</string>
+    <string name="mission_tab_stream">Stream</string>
+    <string name="mission_tab_diff">Git Diff</string>
+    <string name="mission_tab_report">Report</string>
+    <string name="mission_tab_repo">AST Map</string>
+    <string name="mission_empty_runs">No runs recorded yet. Seed a repository template or enter an engineering objective above to launch Aegis.</string>
+
+    <!-- Workspace IDE -->
+    <string name="workspace_title">Repository Workspace</string>
+    <string name="workspace_new_file">New File</string>
+    <string name="workspace_search_code">Search Code</string>
+    <string name="workspace_save_file">Save &amp; Run Diagnostics</string>
+    <string name="workspace_empty_title">Initialize Engineering Workspace</string>
+    <string name="workspace_empty_body">Bootstrap a multi-file starter codebase so Aegis can build structural AST maps, run static diagnostics, and execute parallel DAG tasks.</string>
+    <string name="workspace_blueprint_desc">Autonomous workspace blueprint illustration</string>
+
+    <!-- Memory & Skills -->
+    <string name="memory_title">Architectural Memory &amp; Skills</string>
+    <string name="memory_search_placeholder">Full-text search ADRs, invariants, postmortems &amp; skills…</string>
+    <string name="memory_add_button">Record Memory</string>
+    <string name="memory_seed_skills">Bootstrap Default Skills</string>
+
+    <!-- System & Doctor -->
+    <string name="doctor_title">System Diagnostics &amp; Integrations</string>
+    <string name="doctor_run_checks">Run Doctor Checks</string>
+    <string name="doctor_sign_out">Sign Out</string>
+    <string name="integrations_save">Save Integrations</string>
+    <string name="integrations_test_ping">Send Test Ping</string>
+
+    <!-- Advanced Capabilities -->
+    <string name="mission_share_patch">Share Git Patch</string>
+    <string name="mission_copy_diff">Copy Diff</string>
+    <string name="mission_share_report">Share Report</string>
+    <string name="workspace_import_github">Import GitHub</string>
+    <string name="workspace_ai_assist">AI Refactor &amp; Tests</string>
+    <string name="workspace_apply_patch">Apply Proposed Diff</string>
+    <string name="doctor_theme_toggle">Obsidian Dark Mode</string>
+</resources>
