@@ -45,7 +45,7 @@
     <string name="memory_title">Architectural Memory &amp; Skills</string>
     <string name="memory_search_placeholder">Full-text search ADRs, invariants, postmortems &amp; skills…</string>
     <string name="memory_add_button">Record Memory</string>
-    <string name="memory_seed_skills">Bootstrap Default Skills</string>
+    <string name="memory_seed_skills">Bootstrap Knowledge &amp; Skills</string>
 
     <!-- System & Doctor -->
     <string name="doctor_title">System Diagnostics &amp; Integrations</string>

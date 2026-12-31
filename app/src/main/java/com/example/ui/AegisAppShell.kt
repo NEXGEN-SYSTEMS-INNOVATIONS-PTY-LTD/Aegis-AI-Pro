@@ -89,6 +89,8 @@ fun AegisAppShell(
     val repoAstMap by vm.repoAstMapState.collectAsStateWithLifecycle()
     val codeSearchOutput by vm.codeSearchOutput.collectAsStateWithLifecycle()
     val githubImportBusy by vm.githubImportBusy.collectAsStateWithLifecycle()
+    val knowledgeImportBusy by vm.knowledgeImportBusy.collectAsStateWithLifecycle()
+    val aiModelCatalog by vm.aiModelCatalog.collectAsStateWithLifecycle()
     val inlineAssistState by vm.inlineAssistState.collectAsStateWithLifecycle()
     val filteredMemoriesState by vm.filteredMemoriesState.collectAsStateWithLifecycle()
     val memoryQuery by vm.memorySearchQuery.collectAsStateWithLifecycle()
@@ -249,7 +251,9 @@ fun AegisAppShell(
                                     onSelectCategory = vm::setMemoryCategoryFilter,
                                     onSaveMemory = vm::saveMemoryEntry,
                                     onDeleteMemory = vm::deleteMemoryEntry,
-                                    onBootstrapSkills = vm::bootstrapDefaultSkills
+                                    onBootstrapSkills = vm::bootstrapDefaultSkills,
+                                    onImportKnowledge = vm::importGitHubKnowledge,
+                                    knowledgeImportBusy = knowledgeImportBusy
                                 )
 
                                 3 -> SystemDoctorScreen(
@@ -261,6 +265,8 @@ fun AegisAppShell(
                                     onToggleDarkTheme = vm::setDarkThemeEnabled,
                                     onRunDoctor = vm::runDoctorChecks,
                                     onSaveIntegrations = vm::saveOutboundIntegrations,
+                                    aiModelCatalog = aiModelCatalog,
+                                    onLoadAiModels = vm::refreshAiModels,
                                     onSendTestPing = vm::sendTestWebhookPing,
                                     onSignOut = {
                                         signOutGoogle(
