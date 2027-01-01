@@ -1,0 +1,21 @@
+{
+  "name": "aegis-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Development tooling for the Aegis Agent Android project",
+  "scripts": {
+    "android:debug": "./gradlew :app:assembleDebug",
+    "android:release": "./gradlew :app:assembleRelease",
+    "test": "./gradlew :app:testDebugUnitTest",
+    "android:test": "./gradlew :app:connectedDebugAndroidTest",
+    "firebase:emulators": "firebase emulators:start --only firestore",
+    "dependencies:update": "./gradlew dependencyUpdates"
+  },
+  "engines": {
+    "node": ">=26.13.1",
+    "npm": ">=12.2.3"
+  },
+  "devDependencies": {
+    "firebase-tools": "16.0.1"
+  }
+}

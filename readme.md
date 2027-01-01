@@ -255,6 +255,19 @@ Run instrumentation tests on a connected device or emulator:
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
+Node and npm tooling is provided for Firebase CLI and Gradle convenience scripts:
+
+```bash
+npm install
+npm run android:debug
+npm run android:release
+npm run test
+npm run firebase:emulators
+npm run dependencies:update
+```
+
+The repository targets Node.js 26.13.1 or newer and npm 12.2.3 or newer.
+
 Package the release variant:
 
 ```bash
